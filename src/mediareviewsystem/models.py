@@ -36,16 +36,3 @@ class Song(Media):
     artist: str
     duration_seconds: int
     album: str | None = None
-
-
-# --------------------------------------------------
-# Review model
-# --------------------------------------------------
-@dataclass
-class Review:
-    """Represents a user's review of a media item."""
-
-    user_id: int
-    media_id: int
-    rating: int
-    review_text: str = ""
