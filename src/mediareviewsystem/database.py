@@ -12,7 +12,8 @@ DB_PATH = PROJECT_ROOT / "data" / "media_reviews.db"
 def get_connection():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(DB_PATH)
+    # Wait up to 10 seconds if another process is writing to the database.
+    connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.execute("PRAGMA foreign_keys = ON")
 
     return connection
@@ -121,7 +122,6 @@ def initialize_database():
         """)
 
         connection.commit()
-        print("Database initialized successfully!")
 
     except Exception:
         connection.rollback()
