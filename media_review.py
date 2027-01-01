@@ -2,6 +2,7 @@ import argparse
 import csv
 import sqlite3
 import sys
+import threading
 
 from concurrent.futures import ThreadPoolExecutor
 from mediareviewsystem.database import initialize_database
@@ -105,53 +106,96 @@ def update_review(media_id, rating, comment, user_id):
         print("No existing review found for this user and media.")
 
 
-def process_review_row(row, user_id):
-    try:
-        media_id = int(row["media_id"])
-        rating = int(row["rating"])
-        comment = row.get("comment", "")
-
-    except (ValueError, KeyError) as error:
-        return f"Invalid CSV row {row}: {error}"
+def process_review_row(line_number, row, user_id):
+    """Add one CSV row as a review. Runs inside a worker thread."""
+    worker = threading.current_thread().name
 
     try:
-        operations.add_review(
-            user_id,
-            media_id,
-            rating,
-            comment
-        )
+        if None in row:
+            raise ValueError("Too many values. Put quotes around a comment with commas.")
 
-        return f"Review added for media ID {media_id}"
+        media_id = to_int(row.get("media_id"), "media_id")
+        rating = to_int(row.get("rating"), "rating")
+        comment = (row.get("comment") or "").strip()
 
-    except Exception as error:
-        return f"Could not add review for media ID {media_id}: {error}"
+        operations.add_review(user_id, media_id, rating, comment)
+
+        message = f"review added for media ID {media_id}"
+        return True, f"[{worker}] Line {line_number}: {message}"
+
+    except ValueError as error:
+        return False, f"[{worker}] Line {line_number}: {error}"
+
+    except sqlite3.Error as error:
+        return False, f"[{worker}] Line {line_number}: {friendly_error(error)}"
+
+
+def read_review_file(file_name):
+    """Read the CSV file and return a list of (line number, row) pairs."""
+    # utf-8-sig also handles files saved by Excel.
+    with open(file_name, "r", newline="", encoding="utf-8-sig") as file:
+        # skipinitialspace allows "media_id, rating, comment".
+        reader = csv.DictReader(file, skipinitialspace=True)
+        columns = reader.fieldnames or []
+
+        if "media_id" not in columns or "rating" not in columns:
+            raise ValueError(
+                "The first line of the CSV file must be: media_id,rating,comment"
+            )
+
+        return [(reader.line_num, row) for row in reader]
+
+
+def remove_repeated_media(rows):
+    """Keep only the first row for each media ID.
+
+    Threads finish in any order, so without this we could not know
+    which of two rows for the same media would be saved.
+    """
+    unique_rows = []
+    seen_media_ids = set()
+
+    for line_number, row in rows:
+        media_id = (row.get("media_id") or "").strip()
+
+        if media_id and media_id in seen_media_ids:
+            print(f"Line {line_number}: skipped, media ID {media_id} "
+                  "appears earlier in the file.")
+            continue
+
+        seen_media_ids.add(media_id)
+        unique_rows.append((line_number, row))
+
+    return unique_rows
 
 
 def bulk_review(file_name, user_id):
-    try:
-        with open(file_name, "r", newline="", encoding="utf-8") as file:
-            reader = csv.DictReader(file)
-            rows = list(reader)
-
-    except FileNotFoundError:
-        print(f"File not found: {file_name}")
-        return
+    rows = read_review_file(file_name)
 
     if not rows:
-        print("CSV file is empty.")
+        print("CSV file has no reviews.")
         return
 
-    # Process review rows using a maximum of five workers.
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        results = executor.map(
-            process_review_row,
-            rows,
-            [user_id] * len(rows)
-        )
+    unique_rows = remove_repeated_media(rows)
+    added = 0
 
-        for result in results:
-            print(result)
+    # Process review rows using a maximum of five worker threads.
+    with ThreadPoolExecutor(max_workers=5,
+                            thread_name_prefix="worker") as executor:
+        futures = [
+            executor.submit(process_review_row, line_number, row, user_id)
+            for line_number, row in unique_rows
+        ]
+
+        # Results are printed in the same order as the file.
+        for future in futures:
+            success, message = future.result()
+            print(message)
+
+            if success:
+                added += 1
+
+    print(f"Finished: {added} added, {len(rows) - added} not added.")
 
 
 def show_reviews(media_id):
