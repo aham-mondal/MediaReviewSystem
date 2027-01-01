@@ -21,6 +21,7 @@ def get_cached_reviews(media_id):
         cached_reviews = connection.get(f"reviews:{media_id}")
 
         if cached_reviews:
+            print("(Reviews loaded from Redis cache)")
             return json.loads(cached_reviews)
 
     except redis.exceptions.RedisError:
