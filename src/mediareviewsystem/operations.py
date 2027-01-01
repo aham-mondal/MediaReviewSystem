@@ -1,5 +1,6 @@
 from mediareviewsystem.database import get_connection
 from mediareviewsystem.factory import create_media
+from mediareviewsystem.notifications import notify_new_review
 from mediareviewsystem.cache import (
     get_cached_reviews,
     cache_reviews,
@@ -209,11 +210,21 @@ def add_review(user_id, media_id, rating, review_text=""):
             """,
             (user_id, media_id, rating, review_text)
         )
+        review_id = cursor.lastrowid
+
+        # Observer Pattern: alert users who favourited this media.
+        notify_new_review(connection, review_id, media_id, user_id)
+
+        # The review and its alerts are saved together.
         connection.commit()
 
         # Remove old cached reviews
         clear_cached_reviews(media_id)
-        return cursor.lastrowid
+        return review_id
+
+    except Exception:
+        connection.rollback()
+        raise
 
     finally:
         connection.close()
