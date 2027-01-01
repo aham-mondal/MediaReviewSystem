@@ -121,6 +121,24 @@ def initialize_database():
             )
         """)
 
+        # Alerts waiting to be shown to users
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                notification_id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                review_id INTEGER NOT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0,
+
+                UNIQUE(user_id, review_id),
+
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (review_id) REFERENCES reviews(review_id)
+                    ON DELETE CASCADE
+            )
+        """)
+
         connection.commit()
 
     except Exception:
