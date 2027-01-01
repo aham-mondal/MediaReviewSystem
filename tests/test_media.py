@@ -140,3 +140,44 @@ def test_invalid_media_type(test_db):
                 "description": "Example description"
             }
         )
+
+
+MOVIE = {
+    "title": "Inception",
+    "genre": "Sci-Fi",
+    "release_year": "2010",
+    "description": "",
+    "director": "Christopher Nolan",
+    "runtime_minutes": "148"
+}
+
+
+def test_text_numbers_are_converted(test_db):
+    media_id = add_media("movie", MOVIE)
+
+    media, details = get_media(media_id)
+
+    assert media[4] == 2010
+    assert details[2] == 148
+
+
+@pytest.mark.parametrize("field, value", [
+    ("title", "  "),
+    ("release_year", "abc"),
+    ("runtime_minutes", "-5"),
+    ("runtime_minutes", "0")
+])
+def test_invalid_media_value_rejected(test_db, field, value):
+    with pytest.raises(ValueError):
+        add_media("movie", {**MOVIE, field: value})
+
+    assert list_media() == []
+
+
+def test_duplicate_media_rejected(test_db):
+    add_media("movie", MOVIE)
+
+    with pytest.raises(ValueError):
+        add_media("movie", {**MOVIE, "title": "inception"})
+
+    assert len(list_media()) == 1
