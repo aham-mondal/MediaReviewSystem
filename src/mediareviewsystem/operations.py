@@ -44,6 +44,24 @@ def get_user(user_id):
     finally:
         connection.close()
 
+def list_users():
+    """Return every user with the number of reviews they have written."""
+    connection = get_connection()
+
+    try:
+        return connection.execute(
+            """
+            SELECT users.user_id, users.username, COUNT(reviews.review_id)
+            FROM users
+            LEFT JOIN reviews ON reviews.user_id = users.user_id
+            GROUP BY users.user_id
+            ORDER BY users.user_id
+            """
+        ).fetchall()
+
+    finally:
+        connection.close()
+
 # ---------------- MEDIA OPERATIONS ----------------
 
 def add_media(media_type, details):
@@ -51,6 +69,20 @@ def add_media(media_type, details):
     connection = get_connection()
 
     try:
+        existing = connection.execute(
+            """
+            SELECT media_id FROM media
+            WHERE LOWER(title) = LOWER(?)
+            AND media_type = ? AND release_year = ?
+            """,
+            (media.title, media_type, media.release_year)
+        ).fetchone()
+
+        if existing:
+            raise ValueError(
+                f"'{media.title}' already exists with media ID {existing[0]}."
+            )
+
         cursor = connection.execute(
             """
             INSERT INTO media
@@ -244,11 +276,11 @@ def get_top_rated_media():
     try:
         return connection.execute(
             """
-            SELECT media.title, ROUND(AVG(reviews.rating), 2)
+            SELECT media.title, ROUND(AVG(reviews.rating), 2), COUNT(*)
             FROM media
             JOIN reviews ON media.media_id = reviews.media_id
             GROUP BY media.media_id
-            ORDER BY AVG(reviews.rating) DESC
+            ORDER BY AVG(reviews.rating) DESC, COUNT(*) DESC
             """
         ).fetchall()
 
@@ -332,6 +364,7 @@ def get_recommendations(user_id):
                 FROM reviews
                 WHERE user_id = ?
             )
+            ORDER BY title
             """,
             (user_id, user_id)
         ).fetchall()
