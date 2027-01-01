@@ -9,6 +9,15 @@ from mediareviewsystem.cache import (
 # ---------------- USER OPERATIONS ----------------
 
 def add_user(username, email):
+    username = username.strip()
+    email = email.strip()
+
+    if not username:
+        raise ValueError("Username cannot be empty.")
+
+    if "@" not in email:
+        raise ValueError("Please enter a valid email address.")
+
     connection = get_connection()
 
     try:
@@ -252,7 +261,7 @@ def add_favourite(user_id, media_id):
     connection = get_connection()
 
     try:
-        connection.execute(
+        cursor = connection.execute(
             """
             INSERT OR IGNORE INTO favourites (user_id, media_id)
             VALUES (?, ?)
@@ -261,6 +270,9 @@ def add_favourite(user_id, media_id):
         )
 
         connection.commit()
+
+        # 1 means it was added, 0 means it was already a favourite.
+        return cursor.rowcount
 
     finally:
         connection.close()
