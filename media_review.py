@@ -51,7 +51,25 @@ def get_user_id(user_id=None):
     return user_id
 
 
+# Questions asked by --add-media.
+COMMON_FIELDS = ["title", "genre", "release_year", "description"]
+TYPE_FIELDS = {
+    "movie": ["director", "runtime_minutes"],
+    "web_show": ["creator", "seasons", "episodes"],
+    "song": ["artist", "album", "duration_seconds"]
+}
+
+
 # ---------------- MEDIA FUNCTIONS ----------------
+
+def add_media(media_type):
+    details = {}
+
+    for field in COMMON_FIELDS + TYPE_FIELDS[media_type]:
+        details[field] = input(f"{field}: ")
+
+    media_id = operations.add_media(media_type, details)
+    print(f"Media added successfully! Media ID: {media_id}")
 
 def list_media():
     media_items = operations.list_media()
@@ -83,6 +101,17 @@ def search_media(title):
 def register_user(username, email):
     user_id = operations.add_user(username, email)
     print(f"User registered successfully! User ID: {user_id}")
+
+
+def list_users():
+    users = operations.list_users()
+
+    if not users:
+        print("No users registered.")
+        return
+
+    for user_id, username, review_count in users:
+        print(f"User {user_id}: {username} ({review_count} reviews)")
 
 
 # ---------------- REVIEW FUNCTIONS ----------------
@@ -277,6 +306,10 @@ def build_parser():
                           help="show all media")
     commands.add_argument("--search", metavar="TITLE",
                           help="search media by title")
+    commands.add_argument("--add-media", choices=list(TYPE_FIELDS),
+                          help="add a movie, web show or song")
+    commands.add_argument("--users", action="store_true",
+                          help="show all users")
     commands.add_argument("--register", nargs=2,
                           metavar=("USERNAME", "EMAIL"),
                           help="add a new user")
@@ -315,6 +348,12 @@ def run_command(args, parser):
 
     elif args.search is not None:
         search_media(args.search)
+
+    elif args.add_media:
+        add_media(args.add_media)
+
+    elif args.users:
+        list_users()
 
     elif args.register:
         register_user(args.register[0], args.register[1])
