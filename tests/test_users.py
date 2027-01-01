@@ -39,3 +39,13 @@ def test_duplicate_email_rejected(test_db):
 
     with pytest.raises(sqlite3.IntegrityError):
         add_user("Bob", "alice@example.com")
+
+
+def test_empty_username_rejected(test_db):
+    with pytest.raises(ValueError):
+        add_user("   ", "alice@example.com")
+
+
+def test_invalid_email_rejected(test_db):
+    with pytest.raises(ValueError):
+        add_user("Alice", "not-an-email")
