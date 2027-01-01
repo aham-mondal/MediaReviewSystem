@@ -7,7 +7,10 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from mediareviewsystem.database import initialize_database
 from mediareviewsystem import operations
-from mediareviewsystem.notifications import check_notifications
+from mediareviewsystem.notifications import (
+    check_notifications,
+    show_user_notifications
+)
 
 
 # ---------------- HELPER FUNCTIONS ----------------
@@ -39,7 +42,10 @@ def friendly_error(error):
 
 
 def get_user_id(user_id=None):
-    """Use the given user ID, or ask for one. The user must exist."""
+    """Use the given user ID, or ask for one. The user must exist.
+
+    Any unread alerts for that user are shown at the same time.
+    """
     if user_id is None:
         user_id = to_int(input("Enter your user ID: "), "User ID")
 
@@ -48,6 +54,7 @@ def get_user_id(user_id=None):
             f"User {user_id} does not exist. Register first with --register."
         )
 
+    show_user_notifications(user_id)
     return user_id
 
 
