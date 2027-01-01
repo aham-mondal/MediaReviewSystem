@@ -1,7 +1,7 @@
 import pytest
 import sqlite3
 
-from mediareviewsystem.operations import add_user, get_user
+from mediareviewsystem.operations import add_user, get_user, list_users
 
 def test_add_user(test_db):
     user_id = add_user("Alice", "alice@example.com")
@@ -49,3 +49,9 @@ def test_empty_username_rejected(test_db):
 def test_invalid_email_rejected(test_db):
     with pytest.raises(ValueError):
         add_user("Alice", "not-an-email")
+
+
+def test_list_users(test_db):
+    add_user("Alice", "alice@example.com")
+
+    assert list_users() == [(1, "Alice", 0)]
